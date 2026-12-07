@@ -178,13 +178,38 @@ var Food = (function () {
   }
 
   function render() {
-    document.getElementById('foodBody').innerHTML = dateNav() + totalCard() + addCard() + listCard() + burnCard() +
-      '<input type="file" id="foodFileCam" accept="image/*" capture="environment" hidden>' +
-      '<input type="file" id="foodFilePick" accept="image/*" hidden>';
+    document.getElementById('foodBody').innerHTML = dateNav() + totalCard() + addCard() + listCard() + burnCard();
   }
+
+  // 写真の入口（カメラ・写真を選ぶ）は画面の書き直しの外に1回だけ作る
+  // 🪤12/7 旧＝foodBody の中に毎回作っていた。アプリを開いた直後の読み込み（数秒）の途中で「撮る」を押すと、
+  //   カメラ中に読み込みが終わって書き直し→押した入口が画面から外れ、撮った写真の知らせ（change）が誰にも届かず消えていた
+  //   ＝「1回目だけ反映されない・2回目は行ける」の原因
+  function makeFileInput(id, capture) {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = id;
+    inp.accept = 'image/*';
+    if (capture) inp.setAttribute('capture', 'environment');
+    inp.hidden = true;
+    inp.addEventListener('change', function () {
+      if (!inp.files || !inp.files[0]) return;
+      var file = inp.files[0];
+      inp.value = '';
+      shrink(file).then(function (b64) {
+        entry = { kind: 'photo', image: b64, memo: '', time: nowHm(), share: false };
+        showEntry();
+      }).catch(function (err) { UI.toast(err.message); });
+    });
+    document.body.appendChild(inp);
+  }
+  makeFileInput('foodFileCam', true);
+  makeFileInput('foodFilePick', false);
 
   // 確認の枠を出して、その枠が画面の一番上（上の見出しのすぐ下）に来るまで動かす
   function showEntry() {
+    // まだその日の記録を読み込み中なら、読み終わったとき（load）に出す
+    if (!data) return;
     render();
     var card = document.getElementById('foodEntry');
     if (!card) return;
@@ -196,7 +221,11 @@ var Food = (function () {
   function load() {
     if (!date) date = UI.lifeDay();
     if (!data) document.getElementById('foodBody').innerHTML = '<div class="empty">読み込み中…</div>';
-    return API.call('meals', { date: date }).then(function (res) { data = res; render(); });
+    return API.call('meals', { date: date }).then(function (res) {
+      var first = !data;
+      data = res;
+      if (first && entry) showEntry(); else render();
+    });
   }
 
   function reloadQuiet() {
@@ -326,13 +355,6 @@ var Food = (function () {
         .catch(function (err) { UI.toast('直せませんでした：' + err.message); });
       return;
     }
-    if (t.type !== 'file' || !t.files || !t.files[0]) return;
-    var file = t.files[0];
-    t.value = '';
-    shrink(file).then(function (b64) {
-      entry = { kind: 'photo', image: b64, memo: '', time: nowHm(), share: false };
-      showEntry();
-    }).catch(function (err) { UI.toast(err.message); });
   });
 
   body.addEventListener('input', function (ev) {
