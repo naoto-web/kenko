@@ -80,7 +80,7 @@ var Food = (function () {
         '<textarea id="foodMemo" rows="2" maxlength="200" placeholder="' + (entry.kind === 'photo' ? '例：ごはん半分・餃子6個・マヨあり・揚げ焼き' : '例：牛丼並盛と味噌汁／カレーライス1皿とサラダ') + '">' + e(entry.memo) + '</textarea>' +
         '<label class="check"><input type="checkbox" id="foodShare"' + (entry.share ? ' checked' : '') + '> 2人で分ける<small>（' + (entry.kind === 'photo' ? '写真' : '書いた量') + 'は2人分）</small></label>';
     }
-    return '<div class="box">' + top + fields +
+    return '<div class="box" id="foodEntry">' + top + fields +
       '<div class="q">食べた時刻</div>' +
       '<input type="time" id="foodTime" value="' + e(entry.time) + '">' +
       '<div class="row2"><button class="btn sub" id="foodCancel"' + dis + '>やめる</button>' +
@@ -183,6 +183,16 @@ var Food = (function () {
       '<input type="file" id="foodFilePick" accept="image/*" hidden>';
   }
 
+  // 確認の枠を出して、その枠が画面の一番上（上の見出しのすぐ下）に来るまで動かす
+  function showEntry() {
+    render();
+    var card = document.getElementById('foodEntry');
+    if (!card) return;
+    var head = document.querySelector('.top');
+    var off = (head ? head.offsetHeight : 0) + 8;
+    window.scrollTo(0, Math.max(0, card.getBoundingClientRect().top + window.pageYOffset - off));
+  }
+
   function load() {
     if (!date) date = UI.lifeDay();
     if (!data) document.getElementById('foodBody').innerHTML = '<div class="empty">読み込み中…</div>';
@@ -257,13 +267,13 @@ var Food = (function () {
     if (!t) return;
     if (t.id === 'foodCam') { document.getElementById('foodFileCam').click(); return; }
     if (t.id === 'foodPick') { document.getElementById('foodFilePick').click(); return; }
-    if (t.id === 'foodText') { entry = { kind: 'text', memo: '', time: nowHm(), share: false }; render(); return; }
+    if (t.id === 'foodText') { entry = { kind: 'text', memo: '', time: nowHm(), share: false }; showEntry(); return; }
     if (t.id === 'foodCancel') { entry = null; render(); return; }
     if (t.id === 'foodSend') { send(); return; }
     if (t.id === 'foodPrev') { date = UI.addDays(date, -1); data = null; reloadQuiet(); return; }
     if (t.id === 'foodNext') { date = UI.addDays(date, 1); data = null; reloadQuiet(); return; }
     if (t.id === 'foodToday') { date = UI.lifeDay(); data = null; reloadQuiet(); return; }
-    if (t.dataset.teiban) { entry = { kind: 'teiban', name: t.dataset.teiban, time: nowHm() }; render(); return; }
+    if (t.dataset.teiban) { entry = { kind: 'teiban', name: t.dataset.teiban, time: nowHm() }; showEntry(); return; }
     if (t.dataset.photo) {
       var pm = find(t.dataset.photo);
       if (!pm || !pm.photo) return;
@@ -321,8 +331,7 @@ var Food = (function () {
     t.value = '';
     shrink(file).then(function (b64) {
       entry = { kind: 'photo', image: b64, memo: '', time: nowHm(), share: false };
-      render();
-      window.scrollTo(0, 0);
+      showEntry();
     }).catch(function (err) { UI.toast(err.message); });
   });
 
