@@ -169,8 +169,11 @@ var Food = (function () {
 
   function dateNav() {
     var today = UI.lifeDay();
+    // 日付を押すとカレンダー（スマホの標準の日付選び）・今日以外を見ているときだけ「今日へ」
     return '<div class="datenav"><button class="btn sub" id="foodPrev">‹ 前の日</button>' +
-      '<b>' + UI.mdw(date) + (date === today ? '（今日）' : '') + '</b>' +
+      '<div class="datemid"><label class="datepick">📅 <b>' + UI.mdw(date) + (date === today ? '（今日）' : '') + '</b>' +
+      '<input type="date" id="foodDate" value="' + date + '" max="' + today + '"></label>' +
+      (date === today ? '' : '<button class="btn sub" id="foodToday">今日へ</button>') + '</div>' +
       '<button class="btn sub" id="foodNext"' + (date >= today ? ' disabled' : '') + '>次の日 ›</button></div>';
   }
 
@@ -259,6 +262,7 @@ var Food = (function () {
     if (t.id === 'foodSend') { send(); return; }
     if (t.id === 'foodPrev') { date = UI.addDays(date, -1); data = null; reloadQuiet(); return; }
     if (t.id === 'foodNext') { date = UI.addDays(date, 1); data = null; reloadQuiet(); return; }
+    if (t.id === 'foodToday') { date = UI.lifeDay(); data = null; reloadQuiet(); return; }
     if (t.dataset.teiban) { entry = { kind: 'teiban', name: t.dataset.teiban, time: nowHm() }; render(); return; }
     if (t.dataset.photo) {
       var pm = find(t.dataset.photo);
@@ -296,6 +300,13 @@ var Food = (function () {
 
   body.addEventListener('change', function (ev) {
     var t = ev.target;
+    if (t.id === 'foodDate') {
+      var v = t.value;
+      if (!v || v === date) return;
+      if (v > UI.lifeDay()) v = UI.lifeDay();
+      date = v; data = null; reloadQuiet();
+      return;
+    }
     if (t.id === 'foodTime' && entry) { entry.time = t.value; return; }
     if (t.id === 'foodShare' && entry) { entry.share = t.checked; return; }
     if (t.dataset.time) {
