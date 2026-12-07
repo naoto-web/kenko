@@ -180,6 +180,10 @@ input.ex-memo { margin: 8px 0 0; font-size: 14px; padding: 8px 10px; }
 /* 食事 */
 .datenav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .datenav .btn { padding: 6px 10px; font-size: 13px; }
+.datemid { display: flex; align-items: center; gap: 6px; }
+.datepick { position: relative; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; cursor: pointer; }
+.datepick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; }
+.datenav #foodToday { padding: 5px 8px; font-size: 12px; }
 .tiles.four { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
 .tile .val.small { font-size: 17px; }
 .nrow { margin-top: 9px; }
