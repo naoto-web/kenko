@@ -129,6 +129,16 @@ var Home = (function () {
       (b.needPerDay ? '<p class="note">1日 −' + UI.comma(b.needPerDay) + 'kcal が続くと' + (deadline ? UI.md(deadline) : '期限') + 'に届く計算です。' + (b.measured ? '' : '「ふだん」は仮の数字（食事の記録が2週間たまると実測に置き換え）。') + '</p>' : '');
   }
 
+  // 期間の平均で見る期間（沖縄など）＝飲み会の日とふつうの日をならして、きのうまでの平均と差の合計を出す
+  function periodLine(p) {
+    if (!p) return '';
+    var head = e(p.label) + '（' + UI.md(p.from) + '〜' + UI.md(p.to) + '）の平均';
+    if (!p.days) return '<div class="kv"><span>' + head + '</span><span>目安 ' + UI.comma(p.kcal) + 'kcal</span></div>';
+    var diff = p.diff > 0 ? '<b style="color:var(--late)">＋' + UI.comma(p.diff) + 'kcal</b>' : '<b>−' + UI.comma(-p.diff) + 'kcal</b>';
+    return '<div class="kv"><span>' + head + '</span><span><b>' + UI.comma(p.avg) + '</b>／' + UI.comma(p.kcal) + 'kcal</span></div>' +
+      '<p class="note" style="margin:0 0 6px">きのうまで' + p.days + '日の合計で ' + diff + (p.diff > 0 ? '（ふつうの日で取り返すぶん）' : '（飲み会に回せるぶん）') + '</p>';
+  }
+
   function foodCard(f, b, deadline) {
     // 主役はカロリー（11/16 Naoto）。たんぱく質は下の小さい行
     var kc = Math.round(f.total.kcal || 0), kt = (f.targets && f.targets.kcal) || 1400;
@@ -140,6 +150,7 @@ var Home = (function () {
       '<div class="meter"><i style="width:' + pct.toFixed(1) + '%' + (over ? ';background:var(--late)' : '') + '"></i></div>' +
       '<p class="note">' + rest + '　／　たんぱく質 ' + Math.round(p) + 'g／' + target + 'g' + (p >= target ? '（達成）' : '') + '</p>' +
       (f.total.pending ? '<p class="note">⏳ 分析待ち ' + f.total.pending + '件</p>' : '') +
+      periodLine(f.period) +
       balanceRows(b, deadline) +
       '<button class="btn wide" data-go="food" style="margin-top:10px">食事を記録する</button></div>';
   }
