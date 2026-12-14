@@ -26,7 +26,7 @@ var Trend = (function () {
       if (UI.has(w.paceKg)) nums.push('体重 ' + UI.signed(w.paceKg, 2) + 'kg' + (UI.has(w.lossPct) ? '（' + UI.num(Math.abs(w.lossPct), 1) + '%' + (w.lossPct < 0 ? '増' : '減') + '）' : ''));
       if (w.mealDays) nums.push('たんぱく質 ' + w.proteinOkDays + '／' + w.mealDays + '日');
       nums.push('筋トレ ' + w.kintoreCount + '回' + (w.kintoreTrend === '比較なし' ? '' : '・' + w.kintoreTrend));
-      if (UI.has(w.leanDiff)) nums.push('除脂肪 ' + UI.signed(w.leanDiff, 2) + 'kg');
+      if (UI.has(w.leanDiff)) nums.push('除脂肪 起点から' + UI.signed(w.leanDiff, 2) + 'kg');
       return '<div class="rec"><div class="rec-head"><b>' + UI.md(w.week) + '〜' + UI.md(w.to) + '</b><span class="wk-mini">' + e(w.label) + '</span></div>' +
         '<div class="nut">' + e(nums.join('　')) + '</div>' +
         (w.text ? '<div class="comment">' + e(w.text) + '</div>' : '') +
