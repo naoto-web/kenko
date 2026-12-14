@@ -41,6 +41,8 @@ var Food = (function () {
   // 目安をいつ・なぜ変えたか（毎週月曜に自動で見直す・要件定義 §11.5）
   function targetNote() {
     var n = data.targetNote;
+    // 過去の日＝その日の時点の目安で出している（いまと違うときだけ一言）
+    if (data.targetPast) return '<div class="tnote">この日の時点の目安です（いまは ' + UI.comma(data.targetPast.nowKcal) + 'kcal）</div>';
     if (!n) return '';
     var lines = [];
     if (n.last) lines.push(e(n.last));
