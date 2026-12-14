@@ -33,10 +33,15 @@ var Kenshin = (function () {
   function foodRows(c, p, t) {
     function kc(f) { return UI.has(f.kcalAvg) ? UI.comma(f.kcalAvg) + 'kcal' : '—'; }
     function g(v, k) { return UI.has(v) ? UI.num(v, k) + 'g' : '—'; }
+    // 月の中で目安が動いた月は「1,700〜1,850」と幅で出す（その日の時点の目安で数えている）
+    var kt = UI.comma(t.kcal);
+    if (UI.has(c.kcalTargetMin) && UI.has(c.kcalTargetMax)) {
+      kt = c.kcalTargetMin === c.kcalTargetMax ? UI.comma(c.kcalTargetMin) : UI.comma(c.kcalTargetMin) + '〜' + UI.comma(c.kcalTargetMax);
+    }
     return [
       row('記録した日', c.days + '日', p.days + '日'),
       row('カロリー平均', '<b>' + kc(c) + '</b>', kc(p)),
-      row('目安以内の日 <small>' + UI.comma(t.kcal) + 'kcal</small>', of(c.kcalOkDays, c.days), of(p.kcalOkDays, p.days)),
+      row('目安以内の日 <small>' + kt + 'kcal</small>', of(c.kcalOkDays, c.days), of(p.kcalOkDays, p.days)),
       row('たんぱく質平均', g(c.proteinAvg, 0), g(p.proteinAvg, 0)),
       row('届いた日 <small>' + t.protein + 'g</small>', of(c.proteinOkDays, c.days), of(p.proteinOkDays, p.days)),
       row('脂質・食物繊維・食塩', g(c.fatAvg, 0) + '・' + g(c.fiberAvg, 1) + '・' + g(c.saltAvg, 1), p.days ? g(p.fatAvg, 0) + '・' + g(p.fiberAvg, 1) + '・' + g(p.saltAvg, 1) : '—')
