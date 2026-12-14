@@ -158,7 +158,14 @@ var Home = (function () {
     var kinSub = w.kintoreTrend === '比較なし' ? '前回との比較なし' : '回数は' + e(w.kintoreTrend);
     var text = w.text ? '<p class="wk-text">' + e(w.text) + '</p>' :
       w.textWait ? '<p class="note wk-wait">提案の文は、PCの分析役が次に動いたときに入ります</p>' : '';
-    var lean = UI.has(w.leanDiff) ? '<div class="kv"><span>除脂肪（週の平均）</span><span>起点から <b>' + UI.signed(w.leanDiff, 2) + 'kg</b></span></div>' : '';
+    // 週の平均そのものと、前の週との差・起点との差を分けて出す（12/14＝「起点から」だけだと先週落ちたように読める）
+    var lean = '';
+    if (UI.has(w.leanDiff)) {
+      var parts = [];
+      if (UI.has(w.leanWeekDiff)) parts.push('前の週から <b>' + UI.signed(w.leanWeekDiff, 2) + 'kg</b>');
+      parts.push('起点から ' + UI.signed(w.leanDiff, 2) + 'kg');
+      lean = '<div class="kv"><span>除脂肪（週の平均）' + (UI.has(w.leanAvg) ? ' ' + UI.num(w.leanAvg, 1) + 'kg' : '') + '</span><span>' + parts.join('／') + '</span></div>';
+    }
     return '<div class="box weekly st-' + e(w.state) + '">' +
       '<h2>📋 今週の見立て　<small>' + UI.md(w.week) + '〜' + UI.md(w.to) + 'の結果</small></h2>' +
       '<div class="wk-badge">' + e(w.label) + '</div>' +
