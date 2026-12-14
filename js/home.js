@@ -114,7 +114,7 @@ var Home = (function () {
   }
 
   // 収支＝食べた − 使った（マイナスなら減る側）。使った＝ふだんの消費＋歩いた日＋筋トレの日
-  function balanceRows(b) {
+  function balanceRows(b, deadline) {
     if (!b) return '';
     function row(label, d) {
       var used = '使った ' + UI.comma(d.burn) + '<small>（ふだん' + UI.comma(d.base) + (d.walk ? '＋歩く' + d.walk : '') + (d.kintore ? '＋筋トレ' + d.kintore : '') + '）</small>';
@@ -126,10 +126,10 @@ var Home = (function () {
     return '<div class="q">収支（食べた − 使った）</div>' +
       row('きのう ' + UI.md(b.yesterday.date), b.yesterday) +
       row('今日（途中）', b.today) +
-      (b.needPerDay ? '<p class="note">1日 −' + UI.comma(b.needPerDay) + 'kcal が続くと12/23に届く計算です。' + (b.measured ? '' : '「ふだん」は仮の数字（11/30ごろ実測に置き換え）。') + '</p>' : '');
+      (b.needPerDay ? '<p class="note">1日 −' + UI.comma(b.needPerDay) + 'kcal が続くと' + (deadline ? UI.md(deadline) : '期限') + 'に届く計算です。' + (b.measured ? '' : '「ふだん」は仮の数字（食事の記録が2週間たまると実測に置き換え）。') + '</p>' : '');
   }
 
-  function foodCard(f, b) {
+  function foodCard(f, b, deadline) {
     // 主役はカロリー（11/16 Naoto）。たんぱく質は下の小さい行
     var kc = Math.round(f.total.kcal || 0), kt = (f.targets && f.targets.kcal) || 1400;
     var p = f.total.protein || 0, target = f.proteinTarget;
@@ -140,7 +140,7 @@ var Home = (function () {
       '<div class="meter"><i style="width:' + pct.toFixed(1) + '%' + (over ? ';background:var(--late)' : '') + '"></i></div>' +
       '<p class="note">' + rest + '　／　たんぱく質 ' + Math.round(p) + 'g／' + target + 'g' + (p >= target ? '（達成）' : '') + '</p>' +
       (f.total.pending ? '<p class="note">⏳ 分析待ち ' + f.total.pending + '件</p>' : '') +
-      balanceRows(b) +
+      balanceRows(b, deadline) +
       '<button class="btn wide" data-go="food" style="margin-top:10px">食事を記録する</button></div>';
   }
 
@@ -178,7 +178,7 @@ var Home = (function () {
   function render(r) {
     document.getElementById('homeBody').innerHTML =
       '<p class="datehead">' + UI.mdw(r.today) + '</p>' +
-      messageCard(r.message, r.today) + kenshinLine(r.monthly) + missing(r.missing) + goalCard(r.goal) + weeklyCard(r.weekly) + bodyCard(r.body, r) + dayCard(r) + weekCard(r.week, r.today) + foodCard(r.food, r.balance) +
+      messageCard(r.message, r.today) + kenshinLine(r.monthly) + missing(r.missing) + goalCard(r.goal) + weeklyCard(r.weekly) + bodyCard(r.body, r) + dayCard(r) + weekCard(r.week, r.today) + foodCard(r.food, r.balance, r.goal && r.goal.deadline) +
       '<p class="note foot">更新 ' + e(String(r.now).substring(5, 16).replace('-', '/')) + (r.jobLast ? '　分析役が最後に動いた時刻 ' + e(r.jobLast) : '') + '</p>';
   }
 
