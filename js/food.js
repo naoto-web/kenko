@@ -89,16 +89,42 @@ var Food = (function () {
       '<button class="btn" id="foodSend"' + dis + '>' + (sending ? '送信中…' : entry.kind === 'teiban' ? '記録する' : '送る') + '</button></div></div>';
   }
 
+  // 定番＝「固定」の品はいつも上に、残りは 食事／お菓子／飲み物 のタブ（前に開いたタブを覚える）
+  var GROUPS = ['食事', 'お菓子', '飲み物'];
+  var TAB_KEY = 'kk_teibanTab';
+  var tab = (function () { try { return localStorage.getItem(TAB_KEY) || ''; } catch (x) { return ''; } })();
+
+  function teibanBtn(t) {
+    return '<button class="btn sub teiban" data-teiban="' + e(t.name) + '">' + e(t.name) + '<small>' + g(t.kcal, 0) + 'kcal・たんぱく質 ' + g(t.protein, 0) + 'g</small></button>';
+  }
+
+  function teibanBlock() {
+    var all = data.teiban || [];
+    if (!all.length) return '';
+    var fixed = all.filter(function (t) { return t.group === '固定'; });
+    // 分類が空・知らない名前の品は「食事」に入れる（シートに足して分類を書き忘れても消えない）
+    var groupOf = function (t) { return GROUPS.indexOf(t.group) >= 0 ? t.group : '食事'; };
+    var rest = all.filter(function (t) { return t.group !== '固定'; });
+    var html = '<div class="q">定番</div>';
+    if (fixed.length) html += '<div class="teibans">' + fixed.map(teibanBtn).join('') + '</div>';
+    if (rest.length) {
+      if (GROUPS.indexOf(tab) < 0) tab = GROUPS[0];
+      html += '<div class="ttabs">' + GROUPS.map(function (gname) {
+        return '<button class="ttab' + (gname === tab ? ' on' : '') + '" data-ttab="' + gname + '">' + gname + '</button>';
+      }).join('') + '</div>' +
+        '<div class="teibans">' + rest.filter(function (t) { return groupOf(t) === tab; }).map(teibanBtn).join('') + '</div>';
+    }
+    return html;
+  }
+
   function addCard() {
     if (entry) return entryCard();
-    var teiban = (data.teiban || []).map(function (t) {
-      return '<button class="btn sub teiban" data-teiban="' + e(t.name) + '">' + e(t.name) + '<small>' + g(t.kcal, 0) + 'kcal・たんぱく質 ' + g(t.protein, 0) + 'g</small></button>';
-    }).join('');
+    var teiban = teibanBlock();
     return '<div class="box"><h2>記録する</h2>' +
       '<div class="row2"><button class="btn big" id="foodCam">📷 撮る</button><button class="btn sub big" id="foodPick">🖼 写真を選ぶ</button></div>' +
       '<button class="btn sub wide" id="foodText" style="margin-top:8px">✏️ 文字で入れる（写真なし）</button>' +
       '<p class="note">料理でも、パッケージの栄養表示でも。斜め上から、箸も入れて撮ると量が正確になります。分析はPCが動いているときに1時間おき。</p>' +
-      (teiban ? '<div class="q">定番</div><div class="teibans">' + teiban + '</div>' : '') +
+      teiban +
       '</div>';
   }
 
@@ -306,6 +332,12 @@ var Food = (function () {
     if (t.id === 'foodPrev') { date = UI.addDays(date, -1); data = null; reloadQuiet(); return; }
     if (t.id === 'foodNext') { date = UI.addDays(date, 1); data = null; reloadQuiet(); return; }
     if (t.id === 'foodToday') { date = UI.lifeDay(); data = null; reloadQuiet(); return; }
+    if (t.dataset.ttab) {
+      tab = t.dataset.ttab;
+      try { localStorage.setItem(TAB_KEY, tab); } catch (x) { /* 覚えられなくても毎回「食事」から開くだけ */ }
+      render();
+      return;
+    }
     if (t.dataset.teiban) { entry = { kind: 'teiban', name: t.dataset.teiban, time: nowHm() }; showEntry(); return; }
     if (t.dataset.photo) {
       var pm = find(t.dataset.photo);
