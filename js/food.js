@@ -98,7 +98,7 @@ var Food = (function () {
   function sugarOf(x) { return UI.has(x.carb) ? Math.max(0, Number(x.carb) - (Number(x.fiber) || 0)) : null; }
 
   function teibanBtn(t) {
-    return '<button class="btn sub teiban" data-teiban="' + e(t.name) + '">' + e(t.name) + '<small>' + g(t.kcal, 0) + 'kcal た' + g(t.protein, 0) + 'g 脂' + g(t.fat, 0) + 'g 糖' + g(sugarOf(t), 0) + 'g</small></button>';
+    return '<button class="btn sub teiban" data-teiban="' + e(t.name) + '">' + e(t.name) + '<small>' + g(t.kcal, 0) + 'kcal　た' + g(t.protein, 0) + 'g　脂' + g(t.fat, 0) + 'g　糖' + g(sugarOf(t), 0) + 'g</small></button>';
   }
 
   function teibanBlock() {
@@ -173,7 +173,7 @@ var Food = (function () {
         '<div class="rec-acts">' + photoLink(m) + '<button class="link" data-del="' + e(m.id) + '">消す</button></div></div>';
     }
     // 糖質＝炭水化物−食物繊維（上の「合計と目安」と同じ出し方・12/14追加）
-    var nums = '<b>' + g(m.kcal, 0) + 'kcal</b>　た' + g(m.protein, 0) + 'g 脂' + g(m.fat, 0) + 'g 糖' + g(sugarOf(m), 0) + 'g 繊' + g(m.fiber, 1) + 'g 塩' + g(m.salt, 1) + 'g';
+    var nums = '<b>' + g(m.kcal, 0) + 'kcal</b>　た' + g(m.protein, 0) + 'g　脂' + g(m.fat, 0) + 'g　糖' + g(sugarOf(m), 0) + 'g　繊' + g(m.fiber, 1) + 'g　塩' + g(m.salt, 1) + 'g';
     return '<div class="rec">' + head + '<div class="nut">' + nums + '</div>' +
       (v.sub ? '<div class="note">' + e(v.sub) + '</div>' : '') + photoBox(m) +
       '<div class="rec-acts">' + photoLink(m) + '<button class="link" data-half="' + e(m.id) + '">半分にする</button><button class="link" data-del="' + e(m.id) + '">消す</button></div></div>';
