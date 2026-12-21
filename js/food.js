@@ -8,7 +8,10 @@ var Food = (function () {
   var data = null;
   // 登録の前の確認中の1件 { kind:'photo'|'text'|'teiban', image, name, memo, time, share }
   var entry = null;
-  var sending = false;
+  // 押した瞬間に一覧へ出す仮の行（12/21 Naoto「記録するを押してから反映まで遅い」＝読み直しに6〜8秒かかるため）
+  //   保存が終わるまで temp:true。保存後も、読み直しの結果にその行が入るまでは控えておく（途中の読み直しで消えないように）
+  var temps = [];
+  var tempSeq = 0;
   // 開いている写真（記録のid）と、取ってきた写真の控え（写真のid → { image } / { error }）
   var photoOpen = {};
   var photoCache = {};
@@ -70,7 +73,6 @@ var Food = (function () {
 
   // 登録の前の確認（写真・文字・定番で共通）
   function entryCard() {
-    var dis = sending ? ' disabled' : '';
     var top, fields = '';
     if (entry.kind === 'teiban') {
       top = '<h2>' + e(entry.name) + '</h2>';
@@ -85,8 +87,8 @@ var Food = (function () {
     return '<div class="box" id="foodEntry">' + top + fields +
       '<div class="q">食べた時刻</div>' +
       '<input type="time" id="foodTime" value="' + e(entry.time) + '">' +
-      '<div class="row2"><button class="btn sub" id="foodCancel"' + dis + '>やめる</button>' +
-      '<button class="btn" id="foodSend"' + dis + '>' + (sending ? '送信中…' : entry.kind === 'teiban' ? '記録する' : '送る') + '</button></div></div>';
+      '<div class="row2"><button class="btn sub" id="foodCancel">やめる</button>' +
+      '<button class="btn" id="foodSend">' + (entry.kind === 'teiban' ? '記録する' : '送る') + '</button></div></div>';
   }
 
   // 定番＝「固定」の品はいつも上に、残りは 食事／お菓子／飲み物 のタブ（前に開いたタブを覚える）
@@ -161,6 +163,12 @@ var Food = (function () {
   }
 
   function itemHtml(m) {
+    // 保存中の仮の行＝時刻の直し・消すなどは保存が終わってから
+    if (m.temp) {
+      var tn = m.state === '済み' ? '<div class="nut"><b>' + g(m.kcal, 0) + 'kcal</b>　た' + g(m.protein, 0) + 'g　脂' + g(m.fat, 0) + 'g　糖' + g(sugarOf(m), 0) + 'g</div>' : '';
+      return '<div class="rec"><div class="rec-head"><b>' + e(m.name) + '</b><span>' + e(m.time) + '</span></div>' + tn +
+        '<div class="note">⏳ 保存中…</div></div>';
+    }
     var v = view(m);
     // 時刻はその場で直せる（食べた時刻）
     var head = '<div class="rec-head"><b>' + e(v.title) + '</b><input type="time" class="rec-time" data-time="' + e(m.id) + '" value="' + e(m.time) + '" aria-label="食べた時刻"></div>';
@@ -256,6 +264,11 @@ var Food = (function () {
     return API.call('meals', { date: date }).then(function (res) {
       var first = !data;
       data = res;
+      // 読み直しの結果に入った行は控えから外し、まだ入っていない仮の行は足し直す
+      var ids = {};
+      res.items.forEach(function (m) { ids[m.id] = true; });
+      temps = temps.filter(function (m) { return m.temp || !ids[m.id]; });
+      temps.forEach(function (m) { if (m.date === date) applyTemp(m, 1); });
       if (first && entry) showEntry(); else render();
     });
   }
@@ -291,8 +304,21 @@ var Food = (function () {
     }
   }
 
+  // 仮の行を、いま出している日の一覧と合計に足す（sign=1）／引く（sign=-1）
+  //   定番は数字が分かるので合計にも入れる。写真・文字は「分析待ち」の件数だけ（サーバーの合計と同じ扱い）
+  function applyTemp(m, sign) {
+    if (!data || m.date !== date) return;
+    if (sign > 0) data.items.push(m);
+    else data.items = data.items.filter(function (x) { return x !== m; });
+    var t = data.total;
+    if (m.state === '未分析') { t.pending = (t.pending || 0) + sign; return; }
+    ['kcal', 'protein', 'fat', 'carb', 'fiber', 'salt'].forEach(function (k) {
+      if (UI.has(m[k])) t[k] = Math.round(((Number(t[k]) || 0) + sign * Number(m[k])) * 10) / 10;
+    });
+  }
+
   function send() {
-    if (!entry || sending) return;
+    if (!entry) return;
     var req = { kind: entry.kind, time: entry.time, date: date };
     if (entry.kind === 'teiban') {
       req.name = entry.name;
@@ -302,20 +328,38 @@ var Food = (function () {
       if (entry.kind === 'photo') req.image = entry.image;
       else if (!req.memo) { UI.toast('食べたものを書いてください'); return; }
     }
-    sending = true;
+    var sent = entry;
+    var teiban = sent.kind === 'teiban';
+    var m = { id: 'tmp' + (++tempSeq), temp: true, date: date, time: sent.time || nowHm(), memo: req.memo || '' };
+    if (teiban) {
+      var t = (data.teiban || []).filter(function (x) { return x.name === sent.name; })[0] || {};
+      m.kind = '定番'; m.state = '済み'; m.name = sent.name;
+      // 定番の一覧に食塩は来ない＝読み直しまで「—」（合計の食塩も読み直しで入る）
+      ['kcal', 'protein', 'fat', 'carb', 'fiber'].forEach(function (k) { m[k] = UI.has(t[k]) ? Number(t[k]) : null; });
+      m.salt = null;
+    } else {
+      m.kind = sent.kind === 'photo' ? '写真' : '文字'; m.state = '未分析'; m.name = '（分析待ち）';
+    }
+    entry = null;
+    temps.push(m);
+    applyTemp(m, 1);
     render();
     API.call('addMeal', req)
-      .then(function () {
-        var teiban = entry.kind === 'teiban';
-        entry = null;
-        sending = false;
+      .then(function (res) {
+        // 本当のidに替える＝ここから先は時刻の直し・消すも使える。読み直しに入るまで控えに残す
+        m.id = res.id;
+        m.temp = false;
+        if (!busy()) render();
         UI.toast(teiban ? '記録しました' : '送りました');
         return reloadQuiet();
       })
       .catch(function (err) {
-        sending = false;
+        temps = temps.filter(function (x) { return x !== m; });
+        applyTemp(m, -1);
+        // 確認の画面に戻す（ほかの品を確認中なら、そちらを優先）
+        if (!entry) entry = sent;
         render();
-        UI.toast('送れませんでした：' + err.message);
+        UI.toast('記録できませんでした：' + err.message);
       });
   }
 
@@ -399,8 +443,8 @@ var Food = (function () {
     if (ev.target.id === 'foodMemo' && entry) entry.memo = ev.target.value;
   });
 
-  // 確認中・送信中は、勝手に読み直さない
-  function busy() { return !!entry || sending; }
+  // 確認中は、勝手に読み直さない（保存中の仮の行は、読み直しても足し直されるので止めない）
+  function busy() { return !!entry; }
 
   return { load: load, busy: busy };
 })();
