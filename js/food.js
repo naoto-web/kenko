@@ -120,16 +120,22 @@ var Food = (function () {
   function recentBtn(r) {
     var v = view(r);
     return '<button class="btn sub teiban recent" data-recent="' + e(r.id) + '">' + e(v.title) +
-      '<small>' + e(r.time) + (v.sub ? '・' + e(v.sub) : '') + '</small>' +
+      // よく食べるもの＝いつのものか分かるよう日付も（新しい回の量で入る）
+      '<small>' + (r.count > 1 ? r.count + '回・前回 ' + dayLabel(r.date) + ' ' : '') + e(r.time) + (v.sub ? '・' + e(v.sub) : '') + '</small>' +
       '<small>' + g(r.kcal, 0) + 'kcal　た' + g(r.protein, 0) + 'g　脂' + g(r.fat, 0) + 'g　糖' + g(sugarOf(r), 0) + 'g</small></button>';
   }
 
   function recentList() {
     var list = data.recent || [];
     if (!list.length) return '<p class="note">この7日に、定番以外で数字が出ている記録はまだありません。</p>';
-    // 日ごとに見出し（「3日前のあれ」を探しやすく）。並びはサーバーで新しい順
-    var html = '', cur = null;
-    list.forEach(function (r) {
+    // 7日で2回以上のものは一番上にまとめる（回数の多い順・同じなら新しい順）。12/21 Naoto「被っているのは一番上に集約」
+    var often = list.filter(function (r) { return r.count > 1; });
+    var once = list.filter(function (r) { return !(r.count > 1); });
+    often.sort(function (a, b) { return b.count - a.count || list.indexOf(a) - list.indexOf(b); });
+    var html = often.length ? '<div class="rday">よく食べるもの（7日で2回以上）</div><div class="teibans">' + often.map(recentBtn).join('') + '</div>' : '';
+    // 残りは日ごとに見出し（「3日前のあれ」を探しやすく）。並びはサーバーで新しい順
+    var cur = null;
+    once.forEach(function (r) {
       if (r.date !== cur) {
         if (cur !== null) html += '</div>';
         cur = r.date;
@@ -138,7 +144,7 @@ var Food = (function () {
       }
       html += recentBtn(r);
     });
-    return html + '</div>';
+    return html + (cur !== null ? '</div>' : '');
   }
 
   function teibanBlock() {
