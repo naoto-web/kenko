@@ -76,6 +76,11 @@ var Food = (function () {
     var top, fields = '';
     if (entry.kind === 'teiban') {
       top = '<h2>' + e(entry.name) + '</h2>';
+    } else if (entry.kind === 'copy') {
+      var r = entry.src, v = view(r);
+      top = '<h2>' + e(v.title) + '</h2>' +
+        '<div class="note">' + dayLabel(r.date) + ' ' + e(r.time) + 'と同じ量' + (v.sub ? '（' + e(v.sub) + '）' : '') + '</div>' +
+        '<div class="nut"><b>' + g(r.kcal, 0) + 'kcal</b>　た' + g(r.protein, 0) + 'g　脂' + g(r.fat, 0) + 'g　糖' + g(sugarOf(r), 0) + 'g　繊' + g(r.fiber, 1) + 'g　塩' + g(r.salt, 1) + 'g</div>';
     } else {
       top = entry.kind === 'photo' ?
         '<h2>この写真を送る</h2><img class="shot" src="data:image/jpeg;base64,' + entry.image + '" alt="">' :
@@ -88,11 +93,13 @@ var Food = (function () {
       '<div class="q">食べた時刻</div>' +
       '<input type="time" id="foodTime" value="' + e(entry.time) + '">' +
       '<div class="row2"><button class="btn sub" id="foodCancel">やめる</button>' +
-      '<button class="btn" id="foodSend">' + (entry.kind === 'teiban' ? '記録する' : '送る') + '</button></div></div>';
+      '<button class="btn" id="foodSend">' + (entry.kind === 'teiban' || entry.kind === 'copy' ? '記録する' : '送る') + '</button></div></div>';
   }
 
   // 定番＝「固定」の品はいつも上に、残りは 食事／お菓子／飲み物 のタブ（前に開いたタブを覚える）
-  var GROUPS = ['食事', 'お菓子', '飲み物'];
+  //   「最近」タブ＝この7日に食べたもの（定番以外）をもう一度入れる（12/21 Naoto「昨日のアレと一緒、で登録できると楽」）
+  var RECENT = '最近';
+  var GROUPS = ['食事', 'お菓子', '飲み物', RECENT];
   var TAB_KEY = 'kk_teibanTab';
   var tab = (function () { try { return localStorage.getItem(TAB_KEY) || ''; } catch (x) { return ''; } })();
 
@@ -103,22 +110,51 @@ var Food = (function () {
     return '<button class="btn sub teiban" data-teiban="' + e(t.name) + '">' + e(t.name) + '<small>' + g(t.kcal, 0) + 'kcal　た' + g(t.protein, 0) + 'g　脂' + g(t.fat, 0) + 'g　糖' + g(sugarOf(t), 0) + 'g</small></button>';
   }
 
+  // 最近食べたものの日付＝きのう／おととい／12/16
+  function dayLabel(d) {
+    if (d === UI.addDays(UI.lifeDay(), -1)) return 'きのう';
+    if (d === UI.addDays(UI.lifeDay(), -2)) return 'おととい';
+    return UI.md(d);
+  }
+
+  function recentBtn(r) {
+    var v = view(r);
+    return '<button class="btn sub teiban recent" data-recent="' + e(r.id) + '">' + e(v.title) +
+      '<small>' + e(r.time) + (v.sub ? '・' + e(v.sub) : '') + '</small>' +
+      '<small>' + g(r.kcal, 0) + 'kcal　た' + g(r.protein, 0) + 'g　脂' + g(r.fat, 0) + 'g　糖' + g(sugarOf(r), 0) + 'g</small></button>';
+  }
+
+  function recentList() {
+    var list = data.recent || [];
+    if (!list.length) return '<p class="note">この7日に、定番以外で数字が出ている記録はまだありません。</p>';
+    // 日ごとに見出し（「3日前のあれ」を探しやすく）。並びはサーバーで新しい順
+    var html = '', cur = null;
+    list.forEach(function (r) {
+      if (r.date !== cur) {
+        if (cur !== null) html += '</div>';
+        cur = r.date;
+        var rel = dayLabel(r.date);
+        html += '<div class="rday">' + UI.mdw(r.date) + (rel !== UI.md(r.date) ? '（' + rel + '）' : '') + '</div><div class="teibans">';
+      }
+      html += recentBtn(r);
+    });
+    return html + '</div>';
+  }
+
   function teibanBlock() {
     var all = data.teiban || [];
-    if (!all.length) return '';
     var fixed = all.filter(function (t) { return t.group === '固定'; });
     // 分類が空・知らない名前の品は「食事」に入れる（シートに足して分類を書き忘れても消えない）
-    var groupOf = function (t) { return GROUPS.indexOf(t.group) >= 0 ? t.group : '食事'; };
+    var groupOf = function (t) { return GROUPS.indexOf(t.group) >= 0 && t.group !== RECENT ? t.group : '食事'; };
     var rest = all.filter(function (t) { return t.group !== '固定'; });
     var html = '<div class="q">定番</div>';
     if (fixed.length) html += '<div class="teibans">' + fixed.map(teibanBtn).join('') + '</div>';
-    if (rest.length) {
-      if (GROUPS.indexOf(tab) < 0) tab = GROUPS[0];
-      html += '<div class="ttabs">' + GROUPS.map(function (gname) {
-        return '<button class="ttab' + (gname === tab ? ' on' : '') + '" data-ttab="' + gname + '">' + gname + '</button>';
-      }).join('') + '</div>' +
-        '<div class="teibans">' + rest.filter(function (t) { return groupOf(t) === tab; }).map(teibanBtn).join('') + '</div>';
-    }
+    if (GROUPS.indexOf(tab) < 0) tab = GROUPS[0];
+    html += '<div class="ttabs">' + GROUPS.map(function (gname) {
+      return '<button class="ttab' + (gname === tab ? ' on' : '') + '" data-ttab="' + gname + '">' + gname + '</button>';
+    }).join('') + '</div>';
+    html += tab === RECENT ? recentList() :
+      '<div class="teibans">' + rest.filter(function (t) { return groupOf(t) === tab; }).map(teibanBtn).join('') + '</div>';
     return html;
   }
 
@@ -322,6 +358,8 @@ var Food = (function () {
     var req = { kind: entry.kind, time: entry.time, date: date };
     if (entry.kind === 'teiban') {
       req.name = entry.name;
+    } else if (entry.kind === 'copy') {
+      req.from = entry.src.id;
     } else {
       req.memo = entry.memo.trim();
       req.share = entry.share;
@@ -329,9 +367,14 @@ var Food = (function () {
       else if (!req.memo) { UI.toast('食べたものを書いてください'); return; }
     }
     var sent = entry;
-    var teiban = sent.kind === 'teiban';
+    var teiban = sent.kind === 'teiban' || sent.kind === 'copy';
     var m = { id: 'tmp' + (++tempSeq), temp: true, date: date, time: sent.time || nowHm(), memo: req.memo || '' };
-    if (teiban) {
+    if (sent.kind === 'copy') {
+      // 前の記録の数字がそろっている＝食塩まで、そのまま合計に入れる
+      var s = sent.src;
+      m.kind = 'くり返し'; m.state = '済み'; m.name = view(s).title; m.detail = s.detail;
+      ['kcal', 'protein', 'fat', 'satfat', 'carb', 'fiber', 'salt'].forEach(function (k) { m[k] = UI.has(s[k]) ? Number(s[k]) : null; });
+    } else if (teiban) {
       var t = (data.teiban || []).filter(function (x) { return x.name === sent.name; })[0] || {};
       m.kind = '定番'; m.state = '済み'; m.name = sent.name;
       // 定番の一覧に食塩は来ない＝読み直しまで「—」（合計の食塩も読み直しで入る）
@@ -385,6 +428,11 @@ var Food = (function () {
       return;
     }
     if (t.dataset.teiban) { entry = { kind: 'teiban', name: t.dataset.teiban, time: nowHm() }; showEntry(); return; }
+    if (t.dataset.recent) {
+      var src = (data.recent || []).filter(function (r) { return r.id === t.dataset.recent; })[0];
+      if (src) { entry = { kind: 'copy', src: src, time: nowHm() }; showEntry(); }
+      return;
+    }
     if (t.dataset.photo) {
       var pm = find(t.dataset.photo);
       if (!pm || !pm.photo) return;
